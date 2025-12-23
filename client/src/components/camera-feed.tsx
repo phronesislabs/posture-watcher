@@ -57,25 +57,24 @@ export function CameraFeed({
   return (
     <Card className="relative overflow-hidden bg-card">
       <div className="relative aspect-video bg-muted">
-        {camera?.isActive ? (
-          <>
-            <video
-              ref={videoRef as React.RefObject<HTMLVideoElement>}
-              autoPlay
-              playsInline
-              muted
-              className="absolute inset-0 w-full h-full object-cover"
-              data-testid="video-camera-feed"
-            />
-            {showOverlay && (
-              <canvas
-                ref={canvasRef as React.RefObject<HTMLCanvasElement>}
-                className="absolute inset-0 w-full h-full pointer-events-none"
-                data-testid="canvas-posture-overlay"
-              />
-            )}
-          </>
-        ) : (
+        {/* Always render video element for iOS Safari compatibility */}
+        <video
+          ref={videoRef as React.RefObject<HTMLVideoElement>}
+          autoPlay
+          playsInline
+          muted
+          webkit-playsinline="true"
+          className={`absolute inset-0 w-full h-full object-cover ${camera?.isActive ? "block" : "hidden"}`}
+          data-testid="video-camera-feed"
+        />
+        {camera?.isActive && showOverlay && (
+          <canvas
+            ref={canvasRef as React.RefObject<HTMLCanvasElement>}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            data-testid="canvas-posture-overlay"
+          />
+        )}
+        {!camera?.isActive && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6">
             <div className="w-16 h-16 rounded-full bg-muted-foreground/10 flex items-center justify-center">
               <CameraOff className="w-8 h-8 text-muted-foreground" />
