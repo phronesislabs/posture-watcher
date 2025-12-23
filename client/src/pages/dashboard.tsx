@@ -99,6 +99,14 @@ export default function Dashboard() {
     };
   }, [isMonitoring, sessionStartTime]);
 
+  // Ensure video stream is connected when video element is available
+  useEffect(() => {
+    if (camera?.isActive && videoRef.current && streamRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(console.warn);
+    }
+  }, [camera?.isActive]);
+
   useEffect(() => {
     return () => {
       destroyPoseDetection();
@@ -154,39 +162,52 @@ export default function Dashboard() {
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = stream;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      const videoTrack = stream.getVideoTracks()[0];
+      const trackSettings = videoTrack.getSettings();
 
-        const videoTrack = stream.getVideoTracks()[0];
-        const trackSettings = videoTrack.getSettings();
+      // Set camera state first so video element is rendered/visible
+      setCamera({
+        id: videoTrack.id,
+        label: videoTrack.label || "Camera",
+        isActive: true,
+        isPrimary: true,
+        resolution: {
+          width: trackSettings.width || 640,
+          height: trackSettings.height || 480,
+        },
+        fps: trackSettings.frameRate || 15,
+        confidence: 0,
+      });
 
-        setCamera({
-          id: videoTrack.id,
-          label: videoTrack.label || "Camera",
-          isActive: true,
-          isPrimary: true,
-          resolution: {
-            width: trackSettings.width || 640,
-            height: trackSettings.height || 480,
-          },
-          fps: trackSettings.frameRate || 15,
-          confidence: 0,
-        });
+      // Use requestAnimationFrame to ensure DOM has updated
+      requestAnimationFrame(async () => {
+        if (videoRef.current && streamRef.current) {
+          videoRef.current.srcObject = streamRef.current;
+          
+          // iOS Safari specific: need to handle play() carefully
+          try {
+            await videoRef.current.play();
+          } catch (playError) {
+            console.warn("Video autoplay failed, user may need to interact:", playError);
+          }
 
-        if (canvasRef.current && videoRef.current) {
-          canvasRef.current.width = videoRef.current.videoWidth || trackSettings.width || 640;
-          canvasRef.current.height = videoRef.current.videoHeight || trackSettings.height || 480;
+          // Wait for video metadata to load for proper dimensions
+          videoRef.current.onloadedmetadata = () => {
+            if (canvasRef.current && videoRef.current) {
+              canvasRef.current.width = videoRef.current.videoWidth || trackSettings.width || 640;
+              canvasRef.current.height = videoRef.current.videoHeight || trackSettings.height || 480;
+            }
+          };
         }
+      });
 
-        toast({
-          title: "Camera Connected",
-          description: "Your webcam is now active and ready for posture monitoring.",
-        });
+      toast({
+        title: "Camera Connected",
+        description: "Your webcam is now active and ready for posture monitoring.",
+      });
 
-        if (!isPoseDetectorReady) {
-          await initializePoseDetector();
-        }
+      if (!isPoseDetectorReady) {
+        await initializePoseDetector();
       }
     } catch (error) {
       console.error("Failed to start camera:", error);
